@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+@theme {
+  --color-charcoal: #20232c;
+  --color-slate: #454b59;
+  --color-steel: #737c8d;
+  --color-cool: #aeb3bd;
+  --color-silver: #d5d5d8;
+  --color-offwhite: #f0eff0;
+  --font-sans: var(--font-urbanist), ui-sans-serif, system-ui, sans-serif;
+}
+
+body { background: var(--color-offwhite); color: var(--color-charcoal); font-family: var(--font-sans); }
+
+/* foto hero: public/hero.jpg (model ada di sisi kanan, jadi posisinya digeser ke kanan) */
+.hero-photo {
+  background: url(/hero.jpg) 66% center / cover no-repeat,
+    linear-gradient(135deg, var(--color-slate) 0%, var(--color-steel) 55%, var(--color-cool) 100%);
+  will-change: transform;
+}
+@media (min-width: 768px) {
+  .hero-photo { background-position: 85% center, center; }
+}
+/* gradasi palet untuk section lain (tanpa foto, supaya teks tetap terbaca) */
+.hero-bg {
+  background: linear-gradient(135deg, var(--color-slate) 0%, var(--color-steel) 55%, var(--color-cool) 100%);
+  will-change: transform;
+}
+.ph { background: linear-gradient(135deg, var(--color-silver), var(--color-cool)); }
+
+.reveal { opacity: 0; transform: translateY(28px); transition: opacity .8s ease, transform .8s cubic-bezier(.2, .7, .2, 1); }
+.reveal.in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .pin { height: auto !important; }
+  .pin > .stick { position: static; }
+  .hscroll { transform: none !important; max-width: 100vw; overflow-x: auto; }
+  .word { opacity: 1 !important; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+}
+
+/* Lenis */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-stopped { overflow: hidden; }
+
+/* elemen yang dianimasikan lewat inline transform dipromosikan ke layer GPU */
+[style*="transform"] { will-change: transform; }
+.word { will-change: opacity; }
+
+/* transisi halaman dan pergantian login/daftar */
+@keyframes page-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes page-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes swap-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.page-enter { animation: page-in .45s cubic-bezier(.2, .7, .2, 1) both; }
+.page-fade { animation: page-fade .3s ease both; }
+.auth-swap { animation: swap-in .35s cubic-bezier(.2, .7, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .page-enter, .page-fade, .auth-swap { animation: none; }
+}
