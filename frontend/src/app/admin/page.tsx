@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Overview from "@/components/admin/Overview";
-import VariantFields from "@/components/admin/VariantFields";
+import ProductForm from "@/components/admin/ProductForm";
 import { Badge, LOW, dateId, type Customer, type Order } from "@/components/admin/shared";
 import { adminFetch, errorMessage } from "@/lib/adminApi";
 import { CATEGORIES, rupiah, type Product } from "@/lib/shop";
@@ -232,35 +232,7 @@ export default function Admin() {
         </>
       )}
 
-      {editing && (
-        <div className="modal">
-          <div className="shade" onClick={() => setEditing(null)} />
-          <form key={cur?.id ?? "new"} onSubmit={save} className="mbox" data-lenis-prevent>
-            <div className="dhead">
-              <h3 className="text-lg font-extrabold">{cur ? "Ubah produk" : "Produk baru"}</h3>
-              <button type="button" className="btn alt sm" onClick={() => setEditing(null)}>Tutup</button>
-            </div>
-            <div className="dbody">
-              <label className="field">Nama<input name="name" required defaultValue={cur?.name} /></label>
-              <label className="field">Kategori
-                <select name="category" required defaultValue={cur?.category ?? ""}>
-                  <option value="" disabled>Pilih kategori</option>
-                  {CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
-                </select>
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="field">Harga (Rp)<input name="price" type="number" min={0} required defaultValue={cur?.price} /></label>
-                <label className="field">Stok<input name="stock" type="number" min={0} required defaultValue={cur?.stock ?? 0} /></label>
-              </div>
-              <VariantFields key={cur?.id ?? "new"} sizes={cur?.sizes} colors={cur?.colors} />
-              <label className="field">Foto produk (rasio 4:5, maks. 2 MB){cur?.image_url && " — kosongkan untuk tetap memakai foto lama"}
-                <input name="image" type="file" accept="image/*" />
-              </label>
-              <button className="btn mt-2 w-full">Simpan</button>
-            </div>
-          </form>
-        </div>
-      )}
+      {editing && <ProductForm key={cur?.id ?? "new"} product={cur} onSubmit={save} onClose={() => setEditing(null)} />}
 
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>

@@ -14,7 +14,7 @@ class ShopController extends Controller
     {
         return Product::when($request->query('category'), fn ($q, $c) => $q->where('category', $c))
             ->orderBy('name')
-            ->get(['id', 'name', 'price', 'stock', 'category', 'image', 'sizes', 'colors']);
+            ->get(['id', 'name', 'price', 'stock', 'category', 'image', 'description', 'sizes', 'colors']);
     }
 
     public function show(Product $product)

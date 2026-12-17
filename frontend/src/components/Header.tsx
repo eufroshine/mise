@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/stores/cart";
 
 const nav = [["Home", "/"], ["Shop", "/shop"], ["About", "/about"], ["Contact", "/contact"]];
@@ -24,7 +24,6 @@ const BagIcon = () => (
 export default function Header() {
   const path = usePathname();
   const overlay = path === "/"; // di beranda, navbar menimpa hero
-  const [bar, setBar] = useState(true);
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -33,6 +32,22 @@ export default function Header() {
   const openCart = useCart((s) => s.setOpen);
 
   useEffect(() => setReady(true), []);
+
+  // posisi garis bawah mengikuti link yang aktif
+  const navRef = useRef<HTMLElement>(null);
+  const [line, setLine] = useState({ left: 0, width: 0 });
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const move = () => {
+      const a = nav.querySelector<HTMLElement>('[aria-current="page"]');
+      setLine((old) => (a ? { left: a.offsetLeft, width: a.offsetWidth } : { left: old.left, width: 0 }));
+    };
+    move();
+    const ro = new ResizeObserver(move); // ukuran layar berubah atau font baru termuat
+    ro.observe(nav);
+    return () => ro.disconnect();
+  }, [path]);
   useEffect(() => {
     fetch("/account-api/me").then((r) => (r.ok ? r.json() : null)).then((u) => setMe(u?.name ?? null)).catch(() => setMe(null));
   }, [path]);
@@ -54,7 +69,7 @@ export default function Header() {
     window.location.assign("/");
   }
 
-  const btn = "inline-flex items-center gap-2 border px-4 py-2 text-sm font-semibold transition";
+  const btn = "items-center gap-2 border px-4 py-2 text-sm font-semibold transition";
   const loginBtn = solid
     ? "border-charcoal bg-charcoal text-offwhite hover:border-slate hover:bg-slate"
     : "border-offwhite bg-offwhite text-charcoal hover:border-silver hover:bg-silver";
@@ -64,24 +79,18 @@ export default function Header() {
 
   return (
     <header className={`${overlay ? "fixed inset-x-0" : "sticky"} top-0 z-50`}>
-      {bar && (
-        <div className="relative bg-charcoal px-10 py-2 text-center text-sm text-offwhite">
-          Gratis ongkir untuk pembelian di atas Rp500.000
-          <button aria-label="Tutup" onClick={() => setBar(false)} className="absolute right-4 top-1/2 -translate-y-1/2">✕</button>
-        </div>
-      )}
       <div className={`border-b transition-colors duration-300 ${solid ? "border-silver bg-offwhite/95 text-charcoal" : "border-transparent bg-transparent text-offwhite"}`}>
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
           <Link href="/" className="text-3xl font-extrabold tracking-tight">mise</Link>
-          <nav aria-label="Utama" className="hidden gap-10 md:flex">
+          <nav ref={navRef} aria-label="Utama" className="relative hidden gap-10 md:flex">
             {nav.map(([l, h]) => (
               <Link key={l} href={h} aria-current={active(h) ? "page" : undefined}
-                className={`border-b-2 py-1 text-sm transition ${active(h)
-                  ? `${solid ? "border-charcoal" : "border-offwhite"} font-semibold`
-                  : `border-transparent ${solid ? "hover:border-cool" : "hover:border-offwhite/50"}`}`}>
+                className={`py-1.5 text-sm transition ${active(h) ? "font-semibold" : "hover:opacity-70"}`}>
                 {l}
               </Link>
             ))}
+            <span aria-hidden className={`absolute bottom-0 h-0.5 transition-all duration-300 ease-out motion-reduce:transition-none ${solid ? "bg-charcoal" : "bg-offwhite"}`}
+              style={{ left: line.left, width: line.width }} />
           </nav>
           <div className="flex items-center gap-4">
             {me ? (
@@ -90,7 +99,7 @@ export default function Header() {
                 <button onClick={logout} className="hidden text-sm underline md:inline">Keluar</button>
               </>
             ) : (
-              <Link href="/login" className={`${btn} ${loginBtn}`}><UserIcon />Masuk</Link>
+              <Link href="/login" className={`${btn} ${loginBtn} hidden md:inline-flex`}><UserIcon />Masuk</Link>
             )}
             <button type="button" onClick={() => openCart(true)} aria-label={shown ? `Keranjang, ${shown} barang` : "Keranjang"} className="relative p-1">
               <BagIcon />
@@ -100,13 +109,17 @@ export default function Header() {
                 </span>
               )}
             </button>
-            <button className="text-sm font-medium md:hidden" aria-expanded={open} onClick={() => setOpen(!open)}>
-              {open ? "Tutup" : "Menu"}
+            <button type="button" className="p-1 md:hidden" aria-label={open ? "Tutup menu" : "Buka menu"} aria-expanded={open} onClick={() => setOpen(!open)}>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+                <path d={open ? "M6 6l12 12M18 6L6 18" : "M4 7h16M4 12h16M4 17h16"} />
+              </svg>
             </button>
           </div>
         </div>
-        {open && (
-          <nav aria-label="Menu mobile" className="border-t border-silver px-6 py-3 md:hidden">
+        {/* selalu dirender supaya buka dan tutupnya bisa dianimasikan */}
+        <div className={`grid transition-all duration-300 ease-out md:hidden ${open ? "visible grid-rows-[1fr] opacity-100" : "invisible grid-rows-[0fr] opacity-0"}`}>
+          <div className="overflow-hidden">
+          <nav aria-label="Menu mobile" className="border-t border-silver px-6 py-3">
             {nav.map(([l, h]) => (
               <Link key={l} href={h} onClick={() => setOpen(false)}
                 className={`block py-3 text-xl ${active(h) ? "font-extrabold" : "font-medium text-slate"}`}>
@@ -115,8 +128,14 @@ export default function Header() {
             ))}
             {me && <Link href="/account" onClick={() => setOpen(false)} className="block py-3 text-xl font-medium text-slate">Akun</Link>}
             {me && <button onClick={logout} className="block py-3 text-xl font-medium text-slate">Keluar</button>}
+            {!me && (
+              <Link href="/login" onClick={() => setOpen(false)} className="mt-3 flex items-center justify-center gap-2 bg-charcoal py-3 text-sm font-semibold text-offwhite">
+                <UserIcon />Masuk
+              </Link>
+            )}
           </nav>
-        )}
+          </div>
+        </div>
       </div>
     </header>
   );

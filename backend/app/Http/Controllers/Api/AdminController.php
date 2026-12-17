@@ -52,6 +52,7 @@ class AdminController extends Controller
             'category' => ['required', Rule::in(['tshirt', 'hoodie', 'jacket', 'pants', 'accessories'])],
             'price' => 'required|integer|min:0',
             'stock' => 'required|integer|min:0',
+            'description' => 'nullable|string|max:300',
             'image' => 'nullable|image|max:2048',
         ]);
         unset($d['image']);

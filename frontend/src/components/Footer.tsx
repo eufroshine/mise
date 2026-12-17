@@ -7,20 +7,21 @@ const cols: [string, string[]][] = [
 export default function Footer() {
   return (
     <footer id="contact" className="bg-silver">
-      <div className="mx-auto grid max-w-7xl gap-10 px-6 py-16 md:grid-cols-4">
-        <div>
-          <p className="text-4xl font-extrabold tracking-tight">mise</p>
+      {/* di HP: 3 kolom berdampingan supaya tidak memanjang */}
+      <div className="mx-auto grid max-w-7xl grid-cols-3 gap-x-4 gap-y-8 px-6 py-10 md:grid-cols-4 md:gap-10 md:py-16">
+        <div className="col-span-3 md:col-span-1">
+          <p className="text-3xl font-extrabold tracking-tight md:text-4xl">mise</p>
           <p className="mt-2 text-sm text-slate">Wear Better. Live Bolder.</p>
         </div>
         {cols.map(([t, items]) => (
           <div key={t}>
-            <h3 className="font-semibold">{t}</h3>
-            <ul className="mt-4 space-y-2 text-sm text-slate">{items.map((x) => <li key={x}>{x}</li>)}</ul>
+            <h3 className="text-sm font-semibold md:text-base">{t}</h3>
+            <ul className="mt-3 space-y-2 text-xs text-slate md:mt-4 md:text-sm">{items.map((x) => <li key={x}>{x}</li>)}</ul>
           </div>
         ))}
       </div>
       <div className="border-t border-cool">
-        <div className="mx-auto flex max-w-7xl justify-between px-6 py-5 text-xs text-slate">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 whitespace-nowrap px-4 py-4 text-[10px] text-slate sm:px-6 sm:py-5 sm:text-xs">
           <p>© 2026 mise. All rights reserved.</p>
           <p>Privacy Policy | Terms of Service</p>
         </div>
