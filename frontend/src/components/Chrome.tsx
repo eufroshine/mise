@@ -6,7 +6,7 @@ import Footer from "./Footer";
 import CartDrawer from "./CartDrawer";
 
 // Halaman ini punya layout sendiri, tanpa navbar dan footer toko.
-const BARE = ["/admin", "/login", "/register"];
+const BARE = ["/admin", "/login", "/register", "/onboarding"];
 
 export default function Chrome({ children }: { children: ReactNode }) {
   const path = usePathname();

@@ -12,6 +12,11 @@
 
 body { background: var(--color-offwhite); color: var(--color-charcoal); font-family: var(--font-sans); }
 
+/* warna teks yang diblok (bukan biru bawaan browser) */
+::selection { background: var(--color-cool); color: var(--color-charcoal); }
+/* hilangkan kilatan saat tombol atau link disentuh di HP */
+html { -webkit-tap-highlight-color: transparent; }
+
 /* foto hero: public/hero.jpg (model ada di sisi kanan, jadi posisinya digeser ke kanan) */
 .hero-photo {
   background: url(/hero.jpg) 66% center / cover no-repeat,

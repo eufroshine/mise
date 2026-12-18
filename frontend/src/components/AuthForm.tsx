@@ -39,7 +39,7 @@ export default function AuthForm({ portal = "member", mode: initialMode, error }
         body: JSON.stringify(Object.fromEntries(new FormData(e.currentTarget))),
       });
       if (res.ok) {
-        router.push(admin ? "/admin" : "/account");
+        router.push(admin ? "/admin" : mode === "register" ? "/onboarding" : "/account");
         router.refresh();
         return;
       }

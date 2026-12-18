@@ -15,5 +15,5 @@ export async function GET(req: Request) {
   if (!res?.ok) return fail();
 
   const { token } = await res.json();
-  return withSession(NextResponse.redirect(new URL("/account", req.url)), token);
+  return withSession(NextResponse.redirect(new URL("/onboarding", req.url)), token);
 }

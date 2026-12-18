@@ -2,17 +2,20 @@
 import "./admin.css";
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Overview from "@/components/admin/Overview";
+import CategoryImages, { type CategoryImage } from "@/components/admin/CategoryImages";
 import ProductForm from "@/components/admin/ProductForm";
 import { Badge, LOW, dateId, type Customer, type Order } from "@/components/admin/shared";
 import { adminFetch, errorMessage } from "@/lib/adminApi";
-import { CATEGORIES, rupiah, type Product } from "@/lib/shop";
+import { CATEGORIES, rupiah } from "@/lib/shop";
+import type { AdminProduct as Product } from "@/components/admin/shared";
 
-type View = "overview" | "products" | "orders" | "customers";
+type View = "overview" | "products" | "categories" | "orders" | "customers";
 const META: Record<View, [string, string]> = {
   overview: ["Overview", "Ringkasan performa toko"],
   products: ["Produk", "Katalog dan stok"],
+  categories: ["Kategori", "Gambar kartu kategori di beranda"],
   orders: ["Pesanan", "Pesanan dan pembayaran"],
   customers: ["Pelanggan", "Akun yang terdaftar"],
 };
@@ -27,6 +30,7 @@ export default function Admin() {
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [categories, setCategories] = useState<CategoryImage[]>([]);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("all");
   const [tab, setTab] = useState(0);
@@ -37,43 +41,61 @@ export default function Admin() {
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2600); };
   const load = useCallback(async () => {
     try {
-      const [p, o, c] = await Promise.all([adminFetch("products"), adminFetch("orders"), adminFetch("customers")]);
+      const [p, o, c, k] = await Promise.all([adminFetch("products"), adminFetch("orders"), adminFetch("customers"), adminFetch("categories")]);
       if (p.ok) setProducts(await p.json());
       if (o.ok) setOrders(await o.json());
       if (c.ok) setCustomers(await c.json());
+      if (k.ok) setCategories(await k.json());
     } catch {}
   }, []);
   useEffect(() => { load(); }, [load]);
 
   const go = (v: View) => { setView(v); setMenu(false); setQ(""); };
 
-  async function save(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    if (!(fd.get("image") as File)?.size) fd.delete("image");
-    const path = editing === "new" ? "products" : `products/${(editing as Product).id}`;
-    const res = await adminFetch(path, { method: "POST", body: fd });
+  async function save(payload: unknown) {
+    const isNew = editing === "new";
+    const res = await adminFetch(isNew ? "products" : `products/${(editing as Product).id}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+    });
     if (!res.ok) return say(await errorMessage(res));
-    setEditing(null);
-    say("Produk disimpan");
-    load();
-  }
-
-  async function step(p: Product, d: number) {
-    const fd = new FormData();
-    fd.set("name", p.name); fd.set("category", p.category ?? ""); fd.set("price", String(p.price));
-    fd.set("stock", String(Math.max(0, p.stock + d)));
-    const res = await adminFetch(`products/${p.id}`, { method: "POST", body: fd });
-    if (!res.ok) return say(await errorMessage(res));
-    load();
+    const saved: Product = await res.json();
+    await load();
+    if (isNew) { setEditing(saved); say("Produk dibuat. Tambahkan foto di bagian bawah form."); }
+    else { setEditing(null); say("Produk disimpan"); }
   }
 
   async function remove(p: Product) {
-    if (!confirm(`Hapus ${p.name}?`)) return;
+    if (!confirm(`Hapus ${p.name}? Jika sudah pernah dipesan, produk hanya diarsipkan.`)) return;
     const res = await adminFetch(`products/${p.id}`, { method: "DELETE" });
     if (!res.ok) return say(await errorMessage(res));
-    say("Produk dihapus");
+    say((await res.json()).archived ? "Produk sudah pernah dipesan, jadi diarsipkan" : "Produk dihapus");
     load();
+  }
+
+  async function ship(o: Order, status: string) {
+    const res = await adminFetch(`orders/${o.id}/shipping`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shipping_status: status }),
+    });
+    if (!res.ok) return say(await errorMessage(res));
+    load();
+  }
+
+  async function uploadCategory(slug: string, file: File) {
+    if (file.size > 2 * 1024 * 1024) return say("Ukuran gambar maksimal 2 MB");
+    const body = new FormData();
+    body.append("image", file);
+    const res = await adminFetch(`categories/${slug}`, { method: "POST", body });
+    if (!res.ok) return say(await errorMessage(res));
+    setCategories(await res.json());
+    say("Gambar kategori disimpan");
+  }
+
+  async function removeCategory(slug: string) {
+    if (!confirm("Hapus gambar kategori ini?")) return;
+    const res = await adminFetch(`categories/${slug}`, { method: "DELETE" });
+    if (!res.ok) return say(await errorMessage(res));
+    setCategories(await res.json());
+    say("Gambar dihapus");
   }
 
   async function logout() {
@@ -114,7 +136,7 @@ export default function Admin() {
             <button className="btn alt burger" aria-label="Menu" onClick={() => setMenu(true)}>☰</button>
             <div><h1>{META[view][0]}</h1><p>{META[view][1]}</p></div>
           </div>
-          {view !== "overview" && <input className="search" placeholder="Cari…" aria-label="Cari" value={q} onChange={(e) => setQ(e.target.value)} />}
+          {view !== "overview" && view !== "categories" && <input className="search" placeholder="Cari…" aria-label="Cari" value={q} onChange={(e) => setQ(e.target.value)} />}
         </header>
 
         <main className="work">
@@ -142,8 +164,8 @@ export default function Admin() {
                         </div></td>
                         <td>{CATEGORIES.find((c) => c.slug === p.category)?.name ?? "-"}</td>
                         <td className="num font-bold">{rupiah(p.price)}</td>
-                        <td><div className="step num"><button onClick={() => step(p, -1)} aria-label="Kurangi stok">−</button><span>{p.stock}</span><button onClick={() => step(p, 1)} aria-label="Tambah stok">+</button></div></td>
-                        <td>{p.stock === 0 ? <span className="badge b-dark">Habis</span> : p.stock <= LOW ? <span className="badge b-line">Stok menipis</span> : <span className="badge b-mute">Tersedia</span>}</td>
+                        <td className="num font-bold">{p.stock}{p.stock <= LOW && <span className="sub"> • menipis</span>}</td>
+                        <td><span className={`badge ${p.status === "active" ? "b-solid" : p.status === "draft" ? "b-mute" : "b-line"}`}>{p.status === "active" ? "Aktif" : p.status === "draft" ? "Draft" : "Arsip"}</span></td>
                         <td className="whitespace-nowrap text-right">
                           <button className="btn alt sm" onClick={() => setEditing(p)}>Ubah</button>{" "}
                           <button className="btn alt sm" onClick={() => remove(p)}>Hapus</button>
@@ -157,6 +179,8 @@ export default function Admin() {
             </>
           )}
 
+          {view === "categories" && <CategoryImages items={categories} onUpload={uploadCategory} onRemove={removeCategory} />}
+
           {view === "orders" && (
             <>
               <div className="bar"><div className="pills">
@@ -164,7 +188,7 @@ export default function Admin() {
               </div></div>
               <div className="tcard"><div className="scroll">
                 <table>
-                  <thead><tr><th>Kode</th><th>Pelanggan</th><th>Barang</th><th>Total</th><th>Status</th><th>Tanggal</th></tr></thead>
+                  <thead><tr><th>Kode</th><th>Pelanggan</th><th>Barang</th><th>Total</th><th>Status</th><th>Tanggal</th><th>Pengiriman</th></tr></thead>
                   <tbody>
                     {shownOrders.map((o) => (
                       <tr key={o.id} className="click" onClick={() => setOrder(o)}>
@@ -174,9 +198,16 @@ export default function Admin() {
                         <td className="num font-bold">{rupiah(o.total)}</td>
                         <td><Badge status={o.status} /></td>
                         <td className="sub num">{dateId(o.created_at)}</td>
+                        <td onClick={(e) => e.stopPropagation()}>
+                          {o.status === "paid" ? (
+                            <select className="search" style={{ width: 130, height: 30 }} aria-label="Status pengiriman" value={o.shipping_status} onChange={(e) => ship(o, e.target.value)}>
+                              <option value="processing">Diproses</option><option value="shipped">Dikirim</option><option value="done">Selesai</option>
+                            </select>
+                          ) : <span className="sub">-</span>}
+                        </td>
                       </tr>
                     ))}
-                    {!shownOrders.length && <tr><td colSpan={6} className="sub">Tidak ada pesanan.</td></tr>}
+                    {!shownOrders.length && <tr><td colSpan={7} className="sub">Tidak ada pesanan.</td></tr>}
                   </tbody>
                 </table>
               </div></div>
@@ -232,7 +263,7 @@ export default function Admin() {
         </>
       )}
 
-      {editing && <ProductForm key={cur?.id ?? "new"} product={cur} onSubmit={save} onClose={() => setEditing(null)} />}
+      {editing && <ProductForm key={cur?.id ?? "new"} product={cur} onSave={save} onChanged={load} onClose={() => setEditing(null)} />}
 
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>

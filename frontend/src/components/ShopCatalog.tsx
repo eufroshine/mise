@@ -81,7 +81,7 @@ function QuickView({ p, onClose }: { p: Product; onClose: () => void }) {
   return (
     <Modal label={p.name} onClose={onClose}>
       <div className="grid gap-6 pt-6 md:grid-cols-2">
-        <div className="relative aspect-square overflow-hidden bg-silver"><Photo p={p} /></div>
+        <div className="relative aspect-[4/5] overflow-hidden bg-silver"><Photo p={p} /></div>
         <div>
           <h2 className="text-2xl font-extrabold">{p.name}</h2>
           <p className="mt-1 text-lg font-bold">{rupiah(p.price)}</p>
@@ -172,7 +172,7 @@ export default function ShopCatalog({ products, category, error }: { products: P
       <ul className="mt-6 grid grid-cols-2 gap-x-3 gap-y-8 sm:mt-10 sm:gap-x-7 sm:gap-y-11 lg:grid-cols-3">
         {list.map((p) => (
           <li key={p.id}>
-            <button onClick={() => setView(p)} aria-label={`Lihat cepat ${p.name}`} className="group relative block aspect-square w-full overflow-hidden rounded-xl bg-silver">
+            <button onClick={() => setView(p)} aria-label={`Lihat cepat ${p.name}`} className="group relative block aspect-[4/5] w-full overflow-hidden rounded-xl bg-silver">
               <Photo p={p} />
               {p.stock <= 5 && <span className="absolute left-2 top-2 rounded-full bg-charcoal px-2 py-0.5 text-[10px] text-offwhite sm:left-3 sm:top-3 sm:px-3 sm:py-1 sm:text-xs">{p.stock ? `Sisa ${p.stock}` : "Habis"}</span>}
               <span className="absolute inset-x-3 bottom-3 hidden justify-between bg-offwhite/95 px-3 py-2 text-xs font-bold opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100 sm:flex">

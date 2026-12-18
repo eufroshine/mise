@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { COOKIE } from "@/lib/session";
 
 // Hanya endpoint ini yang boleh dilewati. Token dipasang jika ada (checkout boleh tanpa login).
-const ALLOWED = new Set(["me", "me/orders", "checkout"]);
+const ALLOWED = new Set(["me", "me/orders", "me/profile", "me/onboarding", "checkout"]);
 
 async function forward(req: Request, ctx: { params: Promise<{ path: string[] }> }) {
   const path = (await ctx.params).path.join("/");

@@ -1,3 +1,11 @@
+export type ProductImage = {
+  id: number;
+  color_name: string | null; // null = foto umum
+  position: number;
+  is_main: boolean;
+  url: string;
+};
+
 export type Product = {
   id: number;
   name: string;
@@ -6,15 +14,15 @@ export type Product = {
   category?: string | null;
   image_url?: string | null;
   sizes?: string[] | null;
-  colors?: { name: string; hex: string; images?: string[] }[] | null;
-  // belum dikirim backend; bagiannya otomatis muncul kalau sudah ada
-  images?: string[] | null;
+  colors?: { name: string; hex: string }[] | null;
+  images?: ProductImage[] | null;
   description?: string | null;
   material?: string | null;
-  weight_gsm?: number | null;
+  gsm?: number | null;
   fit?: string | null;
   care?: string | null;
   compare_at_price?: number | null;
+  badges?: string[];
 };
 
 // urutan harus sama dengan kartu di section Categories

@@ -1,43 +1,63 @@
 <?php
-
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
-    protected $guarded = [];
-    protected $hidden = ['image'];
-    protected $appends = ['image_url'];
+    const BEST_SELLER_MIN = 10; // jumlah terjual (order paid) untuk badge Best Seller
 
-    // sizes: ["S","M","L"] | colors: [{"name":"Hitam","hex":"#20232c"}]
+    protected $guarded = [];
+    protected $with = ['variants', 'images'];
+    protected $hidden = ['created_at', 'updated_at', 'sold'];
+    protected $appends = ['stock', 'sizes', 'colors', 'image_url', 'badges'];
+
     protected function casts(): array
     {
-        return ['sizes' => 'array', 'colors' => 'array'];
+        return ['size_chart' => 'array', 'published_at' => 'datetime'];
     }
 
-    protected static function booted(): void
+    public function variants(): HasMany { return $this->hasMany(ProductVariant::class)->orderBy('id'); }
+    public function images(): HasMany { return $this->hasMany(ProductImage::class)->orderBy('position'); }
+    public function orderItems(): HasMany { return $this->hasMany(OrderItem::class); }
+
+    public function scopeWithSold($q)
     {
-        // Hapus file di Supabase saat produk dihapus
-        static::deleting(function (Product $product) {
-            if ($product->image) {
-                Storage::disk('s3')->delete($product->image);
-            }
-        });
-
-        // Hapus file lama di Supabase saat gambar produk diganti
-        static::updating(function (Product $product) {
-            if ($product->isDirty('image') && $product->getOriginal('image')) {
-                Storage::disk('s3')->delete($product->getOriginal('image'));
-            }
-        });
+        return $q->withSum(['orderItems as sold' => fn ($i) => $i->whereHas('order', fn ($o) => $o->where('status', 'paid'))], 'qty');
     }
 
-    // URL publik dibentuk dari AWS_URL (bucket Supabase yang public)
+    // kompatibel dengan frontend lama: total stok, daftar ukuran, daftar warna
+    protected function stock(): Attribute
+    {
+        return Attribute::get(fn () => (int) $this->variants->sum('stock'));
+    }
+
+    protected function sizes(): Attribute
+    {
+        return Attribute::get(fn () => $this->variants->pluck('size')->filter()->unique()->values()->all());
+    }
+
+    protected function colors(): Attribute
+    {
+        return Attribute::get(fn () => $this->variants->filter(fn ($v) => $v->color_name)->unique('color_name')
+            ->map(fn ($v) => ['name' => $v->color_name, 'hex' => $v->color_hex])->values()->all());
+    }
+
     protected function imageUrl(): Attribute
     {
-        return Attribute::get(fn () => $this->image ? Storage::disk('s3')->url($this->image) : null);
+        return Attribute::get(fn () => ($this->images->firstWhere('is_main', true) ?? $this->images->first())?->url);
+    }
+
+    protected function badges(): Attribute
+    {
+        return Attribute::get(function () {
+            $b = [];
+            if ($this->compare_at_price && $this->compare_at_price > $this->price) $b[] = 'Sale';
+            if ($this->published_at && $this->published_at->gt(now()->subDays(30))) $b[] = 'New';
+            if (($this->attributes['sold'] ?? 0) >= self::BEST_SELLER_MIN) $b[] = 'Best Seller';
+            return $b;
+        });
     }
 }

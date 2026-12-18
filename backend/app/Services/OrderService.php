@@ -1,7 +1,7 @@
 <?php
 namespace App\Services;
 
-use App\Models\{Order, Product};
+use App\Models\{Order, Product, ProductVariant};
 use Illuminate\Support\Facades\{DB, Http};
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -20,23 +20,28 @@ class OrderService
                 'total' => 0,
             ]);
             $total = 0;
-            // urut id agar tidak deadlock
             foreach (collect($data['items'])->sortBy('id') as $item) {
-                $p = Product::lockForUpdate()->findOrFail($item['id']);
-                if ($p->stock < $item['qty']) {
-                    throw ValidationException::withMessages(['items' => "Stok {$p->name} tidak cukup."]);
+                $product = Product::where('status', 'active')->find($item['id']);
+                if (! $product) {
+                    throw ValidationException::withMessages(['items' => 'Ada produk yang sudah tidak dijual.']);
                 }
-                $size = $item['size'] ?? null;
-                $color = collect($p->colors ?? [])->firstWhere('name', $item['color'] ?? null);
-                if (($p->sizes && ! in_array($size, $p->sizes, true)) || ($p->colors && ! $color)) {
-                    throw ValidationException::withMessages(['items' => "Pilih ukuran dan warna untuk {$p->name}."]);
+                // stok dikunci per varian (ukuran + warna) lalu dikurangi sebagai reservasi
+                $v = ProductVariant::where('product_id', $product->id)
+                    ->where('size', $item['size'] ?? null)->where('color_name', $item['color'] ?? null)
+                    ->lockForUpdate()->first();
+                if (! $v) {
+                    throw ValidationException::withMessages(['items' => "Pilih ukuran dan warna untuk {$product->name}."]);
                 }
-                $p->decrement('stock', $item['qty']);
+                if ($v->stock < $item['qty']) {
+                    throw ValidationException::withMessages(['items' => "Stok {$product->name} tidak cukup."]);
+                }
+                $v->decrement('stock', $item['qty']);
                 $order->items()->create([
-                    'product_id' => $p->id, 'name' => $p->name, 'price' => $p->price, 'qty' => $item['qty'],
-                    'size' => $p->sizes ? $size : null, 'color' => $color['name'] ?? null, 'color_hex' => $color['hex'] ?? null,
+                    'product_id' => $product->id, 'variant_id' => $v->id, 'name' => $product->name,
+                    'price' => $product->price, 'qty' => $item['qty'],
+                    'size' => $v->size, 'color' => $v->color_name, 'color_hex' => $v->color_hex,
                 ]);
-                $total += $p->price * $item['qty'];
+                $total += $product->price * $item['qty'];
             }
             $order->update(['total' => $total]);
             return $order;
@@ -58,6 +63,7 @@ class OrderService
         }
     }
 
+    // stok dikembalikan sekali saja: hanya order yang masih pending yang diproses
     public function release(Order $order, string $status): void
     {
         DB::transaction(function () use ($order, $status) {
@@ -66,7 +72,9 @@ class OrderService
                 return;
             }
             foreach ($order->items as $item) {
-                Product::whereKey($item->product_id)->increment('stock', $item->qty);
+                if ($item->variant_id) {
+                    ProductVariant::whereKey($item->variant_id)->increment('stock', $item->qty);
+                }
             }
             $order->update(['status' => $status]);
         });

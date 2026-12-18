@@ -26,8 +26,11 @@ export default function ProductDetail({ p, all = [] }: { p: Product; all?: Produ
   const [img, setImg] = useState(0);
   const [size, setSize] = useState(sizes.length === 1 ? sizes[0] : undefined);
   const [color, setColor] = useState(colors[0]?.name);
-  const colorImages = colors.find((c) => c.name === color)?.images;
-  const images = colorImages?.length ? colorImages : p.images?.length ? p.images : [p.image_url];
+  const pics = p.images ?? [];
+  const forColor = pics.filter((i) => i.color_name === color);
+  const general = pics.filter((i) => !i.color_name);
+  const chosen = forColor.length ? forColor : general.length ? general : pics;
+  const images = chosen.length ? chosen.map((i) => i.url) : [p.image_url];
   const [qty, setQty] = useState(1);
   const [modal, setModal] = useState<"zoom" | "guide" | null>(null);
   const [bar, setBar] = useState(false);
@@ -39,7 +42,7 @@ export default function ProductDetail({ p, all = [] }: { p: Product; all?: Produ
   const at = all.findIndex((x) => x.id === p.id);
   const near = (d: number) => all[(at + d + all.length) % all.length];
   const related = all.filter((x) => x.id !== p.id).slice(0, 4);
-  const specs = [["Berat", p.weight_gsm && `${p.weight_gsm} GSM`], ["Bahan", p.material], ["Potongan", p.fit]].map(([k, v]) => [k, v || "—"]);
+  const specs = [["Berat", p.gsm ? `${p.gsm} GSM` : null], ["Bahan", p.material], ["Potongan", p.fit]].map(([k, v]) => [k, v || "—"]);;
   const info = [["Detail produk", p.description || "Deskripsi belum diisi."], ["Perawatan", p.care], ["Pengembalian", "Barang yang belum dipakai dapat ditukar atau dikembalikan dalam 14 hari."]].filter((s) => s[1]);
 
   useEffect(() => {

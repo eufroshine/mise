@@ -10,16 +10,17 @@ use Illuminate\Support\Facades\{DB, Mail};
 
 class ShopController extends Controller
 {
+    // hanya produk berstatus aktif yang tampil di toko
     public function products(Request $request)
     {
-        return Product::when($request->query('category'), fn ($q, $c) => $q->where('category', $c))
-            ->orderBy('name')
-            ->get(['id', 'name', 'price', 'stock', 'category', 'image', 'description', 'sizes', 'colors']);
+        return Product::withSold()->where('status', 'active')
+            ->when($request->query('category'), fn ($q, $c) => $q->where('category', $c))
+            ->orderBy('name')->get();
     }
 
-    public function show(Product $product)
+    public function show(int $id)
     {
-        return $product;
+        return Product::withSold()->where('status', 'active')->findOrFail($id);
     }
 
     public function checkout(Request $request, OrderService $orders)
@@ -38,6 +39,7 @@ class ShopController extends Controller
         return ['redirect_url' => $orders->checkout($data)];
     }
 
+    // status bayar hanya diubah di sini (webhook Midtrans yang terverifikasi)
     public function notification(Request $r, OrderService $orders)
     {
         $signature = hash('sha512', $r->input('order_id').$r->input('status_code').$r->input('gross_amount').config('midtrans.server_key'));
